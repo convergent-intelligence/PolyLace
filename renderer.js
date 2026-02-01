@@ -6,7 +6,7 @@ import { loadApiKeys, loadChatHistory, loadConfig, loadSystemPrompt, loadSelecte
 import { handleStreamingResponse } from './streamHandler.js';
 import { populateModelSelector } from './uiUpdater.js';
 import electron from './electronBridge.js';
-const { ipcRenderer } = electron;
+const { ipcRenderer, shell } = electron;
 const marked = require('marked');
 
 // Set up marked options

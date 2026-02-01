@@ -8,6 +8,9 @@ const http = require('http');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const crypto = require('crypto');
 
+// Encryption password for API keys (should match constants.js)
+const ENCRYPTION_PASSWORD = 'default-encryption-key';
+
 // Define both default and user data directories
 const DEFAULT_DATA_DIR = app.isPackaged 
   ? path.join(process.resourcesPath, 'default_data')
@@ -149,6 +152,19 @@ async function createDataFiles() {
           await fs.writeFile(file.path, file.content);
           console.log(`Created file: ${file.path}`);
         }
+      }
+    }
+
+    // Handle api_keys.enc creation
+    try {
+      await fs.access(USER_API_KEYS_FILE);
+      console.log('API keys file exists.');
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        const defaultApiKeys = createEmptyApiKeys();
+        const encrypted = encrypt(JSON.stringify(defaultApiKeys), ENCRYPTION_PASSWORD);
+        await fs.writeFile(USER_API_KEYS_FILE, JSON.stringify(encrypted), 'utf8');
+        console.log('Created default API keys file.');
       }
     }
   } catch (error) {
@@ -701,69 +717,4 @@ ipcMain.on('close-options-modal', (event) => {
   }
 });
 
-// Function to copy default config if user config doesn't exist
-async function copyDefaultConfig() {
-  try {
-    // Check if user config exists
-    try {
-      await fs.access(USER_CONFIG_FILE);
-      console.log('User config file already exists at:', USER_CONFIG_FILE);
-      return;
-    } catch (error) {
-      if (error.code === 'ENOENT') {
-        console.log('User config file does not exist, attempting to copy default...');
-        
-        // Ensure user data directory exists
-        await fs.mkdir(path.dirname(USER_CONFIG_FILE), { recursive: true });
-        
-        try {
-          // Try to read the default config from resources
-          const defaultConfigData = await fs.readFile(DEFAULT_CONFIG_FILE, 'utf8');
-          console.log('Found default config at:', DEFAULT_CONFIG_FILE);
-          
-          // Write to user config location
-          await fs.writeFile(USER_CONFIG_FILE, defaultConfigData, 'utf8');
-          console.log('Successfully copied default config to:', USER_CONFIG_FILE);
-        } catch (defaultError) {
-          console.error('Error reading default config:', defaultError);
-          throw defaultError;
-        }
-      } else {
-        throw error;
-      }
-    }
-  } catch (error) {
-    console.error('Error in copyDefaultConfig:', error);
-    throw error;
-  }
-}
-
-// Update your createDataFiles function to include config copying
-async function createDataFiles() {
-  try {
-    // Ensure user data directory exists
-    await fs.mkdir(USER_DATA_DIR, { recursive: true });
-    console.log('User data directory created at:', USER_DATA_DIR);
-    
-    // Copy default config if needed
-    await copyDefaultConfig();
-    
-    // Handle api_keys.enc creation
-    try {
-      await fs.access(USER_API_KEYS_FILE);
-      console.log('API keys file exists.');
-    } catch (error) {
-      if (error.code === 'ENOENT') {
-        const defaultApiKeys = createDefaultApiKeys();
-        const encrypted = encrypt(JSON.stringify(defaultApiKeys), ENCRYPTION_PASSWORD);
-        await fs.writeFile(USER_API_KEYS_FILE, JSON.stringify(encrypted), 'utf8');
-        console.log('Created default API keys file.');
-      }
-    }
-    
-    // ... handle other file creations as needed ...
-  } catch (error) {
-    console.error('Error creating data files:', error);
-  }
-}
 
